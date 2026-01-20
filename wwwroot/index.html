@@ -1,0 +1,66 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <title>Print Status</title>
+    <script>
+        async function startPrintJob() {
+            // Get all selected values from the multi-select dropdown
+            const selectedValues = Array.from(document.getElementById("orderTypeOption").selectedOptions).map(option => option.value);
+
+            // Send the selected values as the data payload
+            const data = selectedValues; // Array of selected values (e.g., ['ER', 'EF'])
+
+            try {
+
+                const response = await fetch('/api/print/start', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json', // Indicate that you're sending JSON data
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                // Check if the response is ok (status 2xx)
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.message || 'Unknown error');
+                }
+
+                // Parse the JSON response if it's successful
+                const { jobId, progressUrl } = await response.json();
+
+                document.getElementById("status").innerText = "Job Started. Listening for updates...";
+
+                const eventSource = new EventSource(progressUrl);
+                eventSource.onmessage = function (event) {
+                    document.getElementById("status").innerText = event.data;
+
+                    if (event.data.includes("Completed") || event.data.includes("Error")) {
+                        eventSource.close();
+                    }
+                };
+            }
+            catch (error) {
+                console.error("Error:", error);
+                document.getElementById("status").innerText = `Error: ${error.message}`;
+            }
+        }        
+    </script>
+</head>
+<body>
+    <h1>Print Job</h1>
+
+    <!-- Dropdown for selecting print option -->
+    <label for="orderTypeOption">Order Type: </label>
+    <select id="orderTypeOption" name="orderTypeOption" data-search="false" data-list-all="false" multiple="multiple" multi-select>
+        <option value="ER">ER</option>
+        <option value="EF">EF</option>
+        <option value="GL">GL</option>
+        <option value="FR">FR</option>
+    </select>
+
+    <!-- Button to start the print job -->
+    <button onclick="startPrintJob()">Start Print Job</button>
+    <p id="status">No job started</p>
+</body>
+</html>
